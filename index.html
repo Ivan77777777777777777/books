@@ -36,7 +36,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <div class="blobs"><span>📚</span><span>🎧</span><span>🌙</span></div><button id="start" class="on">Начать</button></div>
 <h1>Мои книги</h1>
 <nav><button id="tabNet" class="on">🏠 Библиотека</button><button id="tabMy">💾 Скачанные</button></nav>
-<div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><select id="lang"><option value="rus OR Russian">RU</option><option value="eng OR English">EN</option></select><button>🔍</button></form></div>
+<div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><button>🔍</button></form></div>
 <label id="add" class="add" hidden>+ Добавить свои файлы<input id="file" type="file" multiple hidden></label>
 <p id="status"></p><div id="grid"></div>
 <div id="player" hidden>
@@ -77,14 +77,21 @@ async function render(){
        mine.some(m=>m.id===b.ident)?['✓ Скачано',()=>{}]:['⬇ Скачать',()=>remote(b,true)]]))
     :mine.map(b=>card(b,[['▶ Слушать',()=>pick(b)],['Удалить',()=>remove(b)]]))));
 }
+const RU=/[а-яё]/i;
+const AUTHORS={chekhov:'Антон Чехов',tolstoy:'Лев Толстой',pushkin:'Александр Пушкин',dosto:'Фёдор Достоевский',gogol:'Николай Гоголь',turgenev:'Иван Тургенев',bunin:'Иван Бунин',lermontov:'Михаил Лермонтов',kuprin:'Александр Куприн',andreyev:'Леонид Андреев',gorky:'Максим Горький'};
+const author=s=>RU.test(s)?s:(Object.entries(AUTHORS).find(([k])=>s.toLowerCase().includes(k))||[,''])[1];
+let all=null;
 async function search(){
-  say('Загрузка…');
-  const words=$('q').value.replace(/[^\p{L}\p{N} ]/gu,' ').trim();
-  const q=`collection:librivoxaudio AND language:(${$('lang').value})`+(words?` AND (title:(${words}) OR creator:(${words}))`:'');
+  const words=$('q').value.trim().toLowerCase();
   try{
-    const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=40&output=json');
-    const d=await r.json();
-    found=d.response.docs.map(x=>({ident:x.identifier,title:x.title,author:[].concat(x.creator||'').join(', ')}));
+    if(!all){
+      say('Загрузка…');
+      const q='collection:librivoxaudio AND language:(rus OR Russian)';
+      const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=500&output=json');
+      const d=await r.json();
+      all=d.response.docs.map(x=>({ident:x.identifier,title:String(x.title),author:author([].concat(x.creator||'').join(', '))})).filter(x=>RU.test(x.title));
+    }
+    found=all.filter(b=>(b.title+' '+b.author).toLowerCase().includes(words));
     say(found.length?'':'Ничего не найдено');
   }catch(e){found=[];say('Нет связи с библиотекой. Скачанные книги доступны.')}
   render();
@@ -96,6 +103,7 @@ async function chapters(ident){
   return (small.length?small:mp3).sort((x,y)=>x.name.localeCompare(y.name,'en',{numeric:true}));
 }
 const path=(dir,id,name)=>IA+dir+'/'+id+'/'+encodeURIComponent(name);
+const ru=(f,i)=>RU.test(f.title||'')?f.title:'Часть '+(i+1);
 async function remote(b,download){
   if(download&&busy)return alert('Подождите, уже идёт скачивание');
   try{
@@ -103,7 +111,7 @@ async function remote(b,download){
     if(!list.length)throw 0;
     const base={id:b.ident,ident:b.ident,title:b.title,author:b.author};
     if(!download){
-      pick({...base,files:list.map(f=>({name:f.title||f.name,url:path('download',b.ident,f.name)}))});
+      pick({...base,files:list.map((f,i)=>({name:ru(f,i),url:path('download',b.ident,f.name)}))});
       return a.play().catch(()=>{});
     }
     busy=true;const files=[];
@@ -111,7 +119,7 @@ async function remote(b,download){
       say(`Скачивание «${b.title}»: ${i+1} из ${list.length}. Не закрывайте приложение.`);
       const r=await fetch(path('cors',b.ident,f.name));
       if(!r.ok)throw 0;
-      files.push(new File([await r.blob()],(f.title||f.name)+'.mp3',{type:'audio/mpeg'}));
+      files.push(new File([await r.blob()],ru(f,i)+'.mp3',{type:'audio/mpeg'}));
     }
     await put({...base,files});say('Книга скачана');
   }catch(e){say('Не получилось. Проверьте интернет и свободное место.')}
@@ -132,7 +140,7 @@ $('file').onchange=async e=>{
   render();
 };
 $('tabNet').onclick=()=>{tab='net';render()};$('tabMy').onclick=()=>{tab='my';say('');render()};
-$('form').onsubmit=e=>{e.preventDefault();search()};$('lang').onchange=search;
+$('form').onsubmit=e=>{e.preventDefault();search()};
 
 const short=f=>f.name.replace(/\.mp3$|\.m4[ab]$/i,'');
 function pick(b){
