@@ -34,9 +34,9 @@ input[type=range]{width:100%;accent-color:var(--red)}
 </style></head><body>
 <div id="hello" hidden><h2>Добро пожаловать в мир историй</h2><p>Слушай аудиокниги онлайн и скачивай их в дорогу.</p>
 <div class="blobs"><span>📚</span><span>🎧</span><span>🌙</span></div><button id="start" class="on">Начать</button></div>
-<h1>Мои книги</h1>
+<h1>Мои книги</h1><small>Версия 6</small>
 <nav><button id="tabNet" class="on">🏠 Библиотека</button><button id="tabMy">💾 Скачанные</button></nav>
-<div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><button>🔍</button></form></div>
+<div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><button>🔍</button></form><button id="kids">🧸 Только детские</button></div>
 <label id="add" class="add" hidden>+ Добавить свои файлы<input id="file" type="file" multiple hidden></label>
 <p id="status"></p><div id="grid"></div>
 <div id="player" hidden>
@@ -78,6 +78,8 @@ async function render(){
     :mine.map(b=>card(b,[['▶ Слушать',()=>pick(b)],['Удалить',()=>remove(b)]]))));
   more();
 }
+const KID=/сказ|детск|детям|басн|колыбел|children|juvenile|fairy/i;
+let kids=false;
 const RU=/[а-яё]/i;
 const AUTHORS={chekhov:'Антон Чехов',tolstoy:'Лев Толстой',pushkin:'Александр Пушкин',dosto:'Фёдор Достоевский',gogol:'Николай Гоголь',turgenev:'Иван Тургенев',bunin:'Иван Бунин',lermontov:'Михаил Лермонтов',kuprin:'Александр Куприн',andreyev:'Леонид Андреев',gorky:'Максим Горький'};
 const author=s=>RU.test(s)?s:(Object.entries(AUTHORS).find(([k])=>s.toLowerCase().includes(k))||[,''])[1];
@@ -91,12 +93,12 @@ async function search(){
   try{
     if(!all){
       say('Загрузка…');
-      const q='mediatype:audio AND language:(rus OR Russian OR русский) AND (collection:librivoxaudio OR (licenseurl:*creativecommons* AND (subject:(audiobook OR аудиокнига OR аудиокниги OR сказки) OR title:(аудиокнига OR сказки OR сказка OR рассказы OR повесть OR роман))))';
-      const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=2000&output=json');
+      const q='mediatype:audio AND language:(rus OR Russian OR русский) AND (collection:librivoxaudio OR (licenseurl:*creativecommons* AND (subject:(audiobook OR audiobooks OR children OR сказки OR сказка OR рассказы OR рассказ OR повесть OR роман OR стихи OR басни OR былины OR мифы OR легенды OR аудиосказка OR аудиосказки OR аудиокнига OR аудиокниги OR детям OR детские) OR title:(сказки OR сказка OR рассказы OR рассказ OR повесть OR роман OR стихи OR басни OR былины OR мифы OR легенды OR аудиосказка OR аудиосказки OR аудиокнига OR аудиокниги OR детям OR детские))))';
+      const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=10000&fl[]=subject&output=json');
       const d=await r.json();
-      all=d.response.docs.map(x=>({ident:x.identifier,title:String(x.title),author:author([].concat(x.creator||'').join(', '))})).filter(x=>RU.test(x.title));
+      all=d.response.docs.map(x=>({ident:x.identifier,title:String(x.title),kid:KID.test(x.title+' '+[].concat(x.subject||'').join(' ')),author:author([].concat(x.creator||'').join(', '))})).filter(x=>RU.test(x.title));
     }
-    limit=40;found=all.filter(b=>(b.title+' '+b.author).toLowerCase().includes(words));
+    limit=40;found=all.filter(b=>(!kids||b.kid)&&(b.title+' '+b.author).toLowerCase().includes(words));
     say(found.length?'':'Ничего не найдено');
   }catch(e){found=[];say('Нет связи с библиотекой. Скачанные книги доступны.')}
   render();
@@ -145,6 +147,7 @@ $('file').onchange=async e=>{
   render();
 };
 $('tabNet').onclick=()=>{tab='net';render()};$('tabMy').onclick=()=>{tab='my';say('');render()};
+$('kids').onclick=()=>{kids=!kids;$('kids').className=kids?'on':'';search()};
 $('form').onsubmit=e=>{e.preventDefault();search()};
 
 const short=f=>f.name.replace(/\.mp3$|\.m4[ab]$/i,'');
