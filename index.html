@@ -5,32 +5,42 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Мои книги">
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#f6f1ea;--card:#fff;--text:#2a211c;--dim:#8a7a70;--accent:#b5562f}
-@media(prefers-color-scheme:dark){:root{--bg:#14110f;--card:#221d1a;--text:#f3ece6;--dim:#a89a90;--accent:#e8895f}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 340px}
-h1{font:700 32px Georgia,serif;margin:4px 0 14px}
-button,select,input[type=search],.add{font:inherit;border:0;border-radius:14px;background:var(--card);color:var(--text);padding:11px 14px}
-.on,.add{background:var(--accent);color:var(--bg)}
-nav,form{display:flex;gap:8px;margin-bottom:12px}nav button,form input{flex:1;min-width:0}
+:root{color-scheme:light;--bg:#fcefe4;--card:#fffdf6;--ink:#151210;--yellow:#ffcf45;--pink:#ff93e3;--lilac:#c3c1ff;--mint:#c9f2df;--red:#ff5c35}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px Nunito,-apple-system,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 440px}
+h1,.card b,#title{font-family:Unbounded,-apple-system,sans-serif}
+h1{font-size:28px;margin:6px 0 16px}
+button,select,input[type=search],.add{font:800 15px Nunito,-apple-system,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:30px;padding:11px 14px;box-shadow:2px 3px 0 var(--ink)}
+button:active{transform:translate(2px,3px);box-shadow:none}
+.on,.add,#form button,#player #play{background:var(--yellow)}
+form{display:flex;gap:8px}form input{flex:1;min-width:0}
 .add{display:block;text-align:center}
-#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
-.card{background:var(--card);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 14px #0001}
-.card img,.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--accent);display:grid;place-items:center;font-size:44px}
-.card small,#status{color:var(--dim)}.card button{background:var(--bg);margin-top:auto;padding:8px}
-#player{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:16px 16px calc(12px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;box-shadow:0 -6px 24px #0004;text-align:center}
-#player select{max-width:48%;background:var(--bg)}#player button{background:var(--bg);margin:4px;min-width:72px}
-#player #play{background:var(--accent);color:var(--bg)}
-input[type=range]{width:100%;accent-color:var(--accent)}
+#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+.card{min-width:0;border:2px solid var(--ink);border-radius:22px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:3px 4px 0 var(--ink);background:var(--lilac);overflow-wrap:anywhere}
+.card:nth-child(4n+2){background:var(--pink)}.card:nth-child(4n+3){background:var(--yellow)}.card:nth-child(4n){background:var(--mint)}
+.card img,.ph{width:100%;aspect-ratio:1;object-fit:cover;border:2px solid var(--ink);border-radius:16px;background:var(--card);display:grid;place-items:center;font-size:44px}
+.card b{font-size:13px}.card button{padding:8px}.card button:first-of-type{margin-top:auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--ink);z-index:2}
+nav button{flex:1}
+#player{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--lilac);border:2px solid var(--ink);border-radius:24px;padding:12px;text-align:center;box-shadow:3px 4px 0 var(--ink)}
+#title{font-size:13px}#player select{max-width:48%;margin:4px 0}#player button{margin:6px 4px;min-width:72px}
+input[type=range]{width:100%;accent-color:var(--red)}
+#hello{position:fixed;inset:0;z-index:5;background:var(--mint);display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px}
+#hello h2{font:800 34px/1.25 Unbounded,sans-serif;margin:0}
+.blobs{display:flex;justify-content:center;gap:12px}.blobs span{font-size:48px;width:96px;height:96px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:45% 55% 40% 60%;background:var(--pink)}
+.blobs span:nth-child(2){background:var(--yellow);margin-top:30px}.blobs span:nth-child(3){background:var(--lilac)}
 </style></head><body>
+<div id="hello" hidden><h2>Добро пожаловать в мир историй</h2><p>Слушай аудиокниги онлайн и скачивай их в дорогу.</p>
+<div class="blobs"><span>📚</span><span>🎧</span><span>🌙</span></div><button id="start" class="on">Начать</button></div>
 <h1>Мои книги</h1>
-<nav><button id="tabNet" class="on">Библиотека</button><button id="tabMy">Скачанные</button></nav>
+<nav><button id="tabNet" class="on">🏠 Библиотека</button><button id="tabMy">💾 Скачанные</button></nav>
 <div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><select id="lang"><option value="rus OR Russian">RU</option><option value="eng OR English">EN</option></select><button>🔍</button></form></div>
 <label id="add" class="add" hidden>+ Добавить свои файлы<input id="file" type="file" multiple hidden></label>
 <p id="status"></p><div id="grid"></div>
 <div id="player" hidden>
-<b id="title"></b><br><select id="chapter"></select>
+<button id="close">✕</button> <b id="title"></b><br><select id="chapter"></select>
 <input id="bar" type="range" min="0" value="0"><div id="clock"></div>
 <button id="back">−15 с</button><button id="play">▶</button><button id="fwd">+15 с</button><br>
 <select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
@@ -158,4 +168,7 @@ if('mediaSession' in navigator){
   navigator.mediaSession.setActionHandler('seekbackward',()=>skip(-15));
   navigator.mediaSession.setActionHandler('seekforward',()=>skip(15));
 }
+$('close').onclick=()=>{a.pause();book=null;$('player').hidden=true};
+if(!localStorage.getItem('hello'))$('hello').hidden=false;
+$('start').onclick=()=>{$('hello').hidden=true;localStorage.setItem('hello','1')};
 </script></body></html>
