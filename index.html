@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <audio id="audio"></audio>
 <script>
 const $=id=>document.getElementById(id), a=$('audio'), IA='https://archive.org/';
-let db, book, index=0, url, sleepAt=0, tab='net', found=[], busy=false;
+let db, book, index=0, url, sleepAt=0, tab='net', limit=40, found=[], busy=false;
 const open=indexedDB.open('books',1);
 open.onupgradeneeded=()=>open.result.createObjectStore('b',{keyPath:'id'});
 open.onsuccess=()=>{db=open.result;search()};
@@ -73,25 +73,30 @@ async function render(){
   $('net').hidden=tab!=='net';$('add').hidden=tab!=='my';
   $('tabNet').className=tab==='net'?'on':'';$('tabMy').className=tab==='my'?'on':'';
   $('grid').replaceChildren(...(tab==='net'
-    ?found.map(b=>card(b,[['▶ Слушать',()=>remote(b,false)],
+    ?found.slice(0,limit).map(b=>card(b,[['▶ Слушать',()=>remote(b,false)],
        mine.some(m=>m.id===b.ident)?['✓ Скачано',()=>{}]:['⬇ Скачать',()=>remote(b,true)]]))
     :mine.map(b=>card(b,[['▶ Слушать',()=>pick(b)],['Удалить',()=>remove(b)]]))));
+  more();
 }
 const RU=/[а-яё]/i;
 const AUTHORS={chekhov:'Антон Чехов',tolstoy:'Лев Толстой',pushkin:'Александр Пушкин',dosto:'Фёдор Достоевский',gogol:'Николай Гоголь',turgenev:'Иван Тургенев',bunin:'Иван Бунин',lermontov:'Михаил Лермонтов',kuprin:'Александр Куприн',andreyev:'Леонид Андреев',gorky:'Максим Горький'};
 const author=s=>RU.test(s)?s:(Object.entries(AUTHORS).find(([k])=>s.toLowerCase().includes(k))||[,''])[1];
 let all=null;
+function more(){
+  const b=el('button','Показать ещё');b.style.gridColumn='1/-1';b.onclick=()=>{limit+=40;render()};
+  if(tab==='net'&&found.length>limit)$('grid').append(b);
+}
 async function search(){
   const words=$('q').value.trim().toLowerCase();
   try{
     if(!all){
       say('Загрузка…');
-      const q='collection:librivoxaudio AND language:(rus OR Russian)';
-      const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=500&output=json');
+      const q='mediatype:audio AND language:(rus OR Russian OR русский) AND (collection:librivoxaudio OR (licenseurl:*creativecommons* AND (subject:(audiobook OR аудиокнига OR аудиокниги OR сказки) OR title:(аудиокнига OR сказки OR сказка OR рассказы OR повесть OR роман))))';
+      const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=2000&output=json');
       const d=await r.json();
       all=d.response.docs.map(x=>({ident:x.identifier,title:String(x.title),author:author([].concat(x.creator||'').join(', '))})).filter(x=>RU.test(x.title));
     }
-    found=all.filter(b=>(b.title+' '+b.author).toLowerCase().includes(words));
+    limit=40;found=all.filter(b=>(b.title+' '+b.author).toLowerCase().includes(words));
     say(found.length?'':'Ничего не найдено');
   }catch(e){found=[];say('Нет связи с библиотекой. Скачанные книги доступны.')}
   render();
