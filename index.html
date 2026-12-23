@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мои книги</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мои книги">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;--bg:#f6f1ea;--card:#fff;--text:#2a211c;--dim:#8a7a70;--accent:#b5562f}
+@media(prefers-color-scheme:dark){:root{--bg:#14110f;--card:#221d1a;--text:#f3ece6;--dim:#a89a90;--accent:#e8895f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px 340px}
+h1{font:700 32px Georgia,serif;margin:4px 0 14px}
+button,select,input[type=search],.add{font:inherit;border:0;border-radius:14px;background:var(--card);color:var(--text);padding:11px 14px}
+.on,.add{background:var(--accent);color:var(--bg)}
+nav,form{display:flex;gap:8px;margin-bottom:12px}nav button,form input{flex:1;min-width:0}
+.add{display:block;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
+.card{background:var(--card);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 14px #0001}
+.card img,.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--accent);display:grid;place-items:center;font-size:44px}
+.card small,#status{color:var(--dim)}.card button{background:var(--bg);margin-top:auto;padding:8px}
+#player{position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:16px 16px calc(12px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;box-shadow:0 -6px 24px #0004;text-align:center}
+#player select{max-width:48%;background:var(--bg)}#player button{background:var(--bg);margin:4px;min-width:72px}
+#player #play{background:var(--accent);color:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+</style></head><body>
+<h1>Мои книги</h1>
+<nav><button id="tabNet" class="on">Библиотека</button><button id="tabMy">Скачанные</button></nav>
+<div id="net"><form id="form"><input id="q" type="search" placeholder="Название или автор"><select id="lang"><option value="rus OR Russian">RU</option><option value="eng OR English">EN</option></select><button>🔍</button></form></div>
+<label id="add" class="add" hidden>+ Добавить свои файлы<input id="file" type="file" multiple hidden></label>
+<p id="status"></p><div id="grid"></div>
+<div id="player" hidden>
+<b id="title"></b><br><select id="chapter"></select>
+<input id="bar" type="range" min="0" value="0"><div id="clock"></div>
+<button id="back">−15 с</button><button id="play">▶</button><button id="fwd">+15 с</button><br>
+<select id="speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+<select id="sleep"><option value="0">Таймер сна: нет</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="60">60 мин</option></select>
+</div>
+<audio id="audio"></audio>
+<script>
+const $=id=>document.getElementById(id), a=$('audio'), IA='https://archive.org/';
+let db, book, index=0, url, sleepAt=0, tab='net', found=[], busy=false;
+const open=indexedDB.open('books',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('b',{keyPath:'id'});
+open.onsuccess=()=>{db=open.result;search()};
+const store=m=>db.transaction('b',m).objectStore('b');
+const saved=()=>new Promise(r=>store('readonly').getAll().onsuccess=e=>r(e.target.result));
+navigator.storage?.persist?.(); navigator.serviceWorker?.register('sw.js');
+const say=t=>$('status').textContent=t;
+const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
+
+function card(b,actions){
+  const c=el('div');c.className='card';
+  let pic;
+  if(b.ident){pic=el('img');pic.src=IA+'services/img/'+b.ident;pic.loading='lazy';pic.alt=''}
+  else{pic=el('div','📖');pic.className='ph'}
+  c.append(pic,el('b',b.title),el('small',b.author||''));
+  for(const [name,fn] of actions){const x=el('button',name);x.onclick=fn;c.append(x)}
+  return c;
+}
+async function render(){
+  const mine=await saved();
+  $('net').hidden=tab!=='net';$('add').hidden=tab!=='my';
+  $('tabNet').className=tab==='net'?'on':'';$('tabMy').className=tab==='my'?'on':'';
+  $('grid').replaceChildren(...(tab==='net'
+    ?found.map(b=>card(b,[['▶ Слушать',()=>remote(b,false)],
+       mine.some(m=>m.id===b.ident)?['✓ Скачано',()=>{}]:['⬇ Скачать',()=>remote(b,true)]]))
+    :mine.map(b=>card(b,[['▶ Слушать',()=>pick(b)],['Удалить',()=>remove(b)]]))));
+}
+async function search(){
+  say('Загрузка…');
+  const words=$('q').value.replace(/[^\p{L}\p{N} ]/gu,' ').trim();
+  const q=`collection:librivoxaudio AND language:(${$('lang').value})`+(words?` AND (title:(${words}) OR creator:(${words}))`:'');
+  try{
+    const r=await fetch(IA+'advancedsearch.php?q='+encodeURIComponent(q)+'&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=downloads+desc&rows=40&output=json');
+    const d=await r.json();
+    found=d.response.docs.map(x=>({ident:x.identifier,title:x.title,author:[].concat(x.creator||'').join(', ')}));
+    say(found.length?'':'Ничего не найдено');
+  }catch(e){found=[];say('Нет связи с библиотекой. Скачанные книги доступны.')}
+  render();
+}
+async function chapters(ident){
+  const d=await(await fetch(IA+'metadata/'+ident)).json();
+  const mp3=d.files.filter(f=>/\.mp3$/i.test(f.name));
+  const small=mp3.filter(f=>/_64kb\.mp3$/i.test(f.name));
+  return (small.length?small:mp3).sort((x,y)=>x.name.localeCompare(y.name,'en',{numeric:true}));
+}
+const path=(dir,id,name)=>IA+dir+'/'+id+'/'+encodeURIComponent(name);
+async function remote(b,download){
+  if(download&&busy)return alert('Подождите, уже идёт скачивание');
+  try{
+    const list=await chapters(b.ident);
+    if(!list.length)throw 0;
+    const base={id:b.ident,ident:b.ident,title:b.title,author:b.author};
+    if(!download){
+      pick({...base,files:list.map(f=>({name:f.title||f.name,url:path('download',b.ident,f.name)}))});
+      return a.play().catch(()=>{});
+    }
+    busy=true;const files=[];
+    for(const [i,f] of list.entries()){
+      say(`Скачивание «${b.title}»: ${i+1} из ${list.length}. Не закрывайте приложение.`);
+      const r=await fetch(path('cors',b.ident,f.name));
+      if(!r.ok)throw 0;
+      files.push(new File([await r.blob()],(f.title||f.name)+'.mp3',{type:'audio/mpeg'}));
+    }
+    await put({...base,files});say('Книга скачана');
+  }catch(e){say('Не получилось. Проверьте интернет и свободное место.')}
+  if(download)busy=false;
+  render();
+}
+const put=b=>new Promise((ok,no)=>{const t=db.transaction('b','readwrite');t.objectStore('b').put(b);t.oncomplete=ok;t.onabort=no});
+function remove(b){
+  if(!confirm('Удалить «'+b.title+'»?'))return;
+  store('readwrite').delete(b.id).onsuccess=render;localStorage.removeItem(b.id);
+  if(book?.id===b.id){a.pause();book=null;$('player').hidden=true}
+}
+$('file').onchange=async e=>{
+  const files=[...e.target.files].sort((x,y)=>x.name.localeCompare(y.name,'ru',{numeric:true}));
+  e.target.value='';
+  const title=files.length&&prompt('Название книги',files[0].name.replace(/\.[^.]+$/,''));
+  if(title)await put({id:'book'+Date.now(),title,files}).catch(()=>alert('Мало места'));
+  render();
+};
+$('tabNet').onclick=()=>{tab='net';render()};$('tabMy').onclick=()=>{tab='my';say('');render()};
+$('form').onsubmit=e=>{e.preventDefault();search()};$('lang').onchange=search;
+
+const short=f=>f.name.replace(/\.mp3$|\.m4[ab]$/i,'');
+function pick(b){
+  a.pause();book=b;$('player').hidden=false;$('title').textContent=b.title;
+  $('chapter').replaceChildren(...b.files.map((f,i)=>new Option(short(f),i)));
+  const s=JSON.parse(localStorage.getItem(b.id)||'{}');
+  load(s.i||0,s.t||0);
+}
+function load(i,t=0){
+  const f=book.files[i]||book.files[0];
+  index=book.files.indexOf(f);$('chapter').value=index;
+  if(url)URL.revokeObjectURL(url);
+  url=f.url?null:URL.createObjectURL(f);a.src=f.url||url;
+  a.onloadedmetadata=()=>{a.currentTime=t;a.playbackRate=+$('speed').value;$('bar').max=a.duration;draw()};
+  a.load();
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:book.title,artist:short(f)});
+}
+const fmt=s=>{s=Math.floor(s||0);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const draw=()=>{$('bar').value=a.currentTime;$('clock').textContent=fmt(a.currentTime)+' / '+fmt(a.duration)};
+const save=()=>{if(book&&a.readyState)localStorage.setItem(book.id,JSON.stringify({i:index,t:a.currentTime}))};
+a.ontimeupdate=()=>{draw();save();if(sleepAt&&Date.now()>=sleepAt){a.pause();sleepAt=0;$('sleep').value=0}};
+a.onplay=()=>$('play').textContent='❚❚';
+a.onpause=()=>{$('play').textContent='▶';save()};
+a.onended=()=>{if(index+1<book.files.length){load(index+1);a.play()}};
+const skip=d=>{a.currentTime=Math.max(0,a.currentTime+d);save()};
+$('play').onclick=()=>a.paused?a.play():a.pause();
+$('back').onclick=()=>skip(-15);$('fwd').onclick=()=>skip(15);
+$('bar').oninput=e=>{a.currentTime=+e.target.value;draw()};
+$('chapter').onchange=e=>{load(+e.target.value);a.play()};
+$('speed').onchange=e=>a.playbackRate=+e.target.value;
+$('sleep').onchange=e=>sleepAt=+e.target.value?Date.now()+e.target.value*60000:0;
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('seekbackward',()=>skip(-15));
+  navigator.mediaSession.setActionHandler('seekforward',()=>skip(15));
+}
+</script></body></html>
